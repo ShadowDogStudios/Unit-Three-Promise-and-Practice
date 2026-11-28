@@ -3507,7 +3507,12 @@ function bossGroundCircle(c,x,d,r){
 // touch (phones, touch Chromebooks): drag anywhere in the left two-thirds to steer (relative to where the thumb lands, same top
 // speed as the arrows) and one big ✕ on the right that boosts, or drops flour in stage 3. Two thumbs, nothing else.
 const FlyPad={active:false,action:false,
- css:`#flyzone,#flyx{display:none}
+ css:`#flyzone,#flyx,#flystick{display:none}
+ body.flytouch #flystick{display:block;position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;z-index:40;pointer-events:none;
+  background:radial-gradient(circle,rgba(30,30,34,.6),rgba(30,30,34,.28) 70%);box-shadow:0 0 0 3px #0a0a0c,inset 0 0 0 3px #7fa7e8;opacity:.85}
+ body.flytouch #flystick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9cc0f5,#3d5f9c 75%);box-shadow:0 3px 0 #0a0a0c,0 0 0 2px #0a0a0c}
+ body.flytouch #flystick small{position:absolute;left:0;right:0;top:-17px;text-align:center;font:800 11px system-ui;letter-spacing:.1em;color:#f2ead8;text-shadow:0 1px 2px #000}
+ body.flytouch #flystick.on{opacity:1;box-shadow:0 0 0 3px #e2b857,inset 0 0 0 3px #ffe9a8}
  body.flytouch #tpad .dp,body.flytouch #tpad .ab{display:none}
  body.flytouch #flyzone{display:block;position:fixed;left:0;top:0;width:66.667vw;height:100%;z-index:39;touch-action:none}
  body.flytouch #flyx{display:flex;flex-direction:column;align-items:center;justify-content:center;position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));
@@ -3520,13 +3525,16 @@ const FlyPad={active:false,action:false,
   const b=this.btn=document.createElement('button');b.type='button';b.id='flyx';host.appendChild(b);this.label('BOOST');
   // a floating stick: full deflection 40 px from where the thumb landed; past that the anchor follows, so reversing is instant
   const R=40,dead=5;let id=null,ox=0,oy=0;
+  // the stick you can see: it rests bottom-left, jumps under the thumb wherever it lands on the left, and the knob shows the lean
+  const s=this.stick=document.createElement('div');s.id='flystick';s.setAttribute('aria-hidden','true');s.innerHTML='<i></i><small>STEER</small>';host.appendChild(s);const kn=s.firstChild;
+  const place=()=>{s.style.left=(ox-52)+'px';s.style.top=(oy-52)+'px';s.style.bottom='auto';},rest=()=>{s.style.left=s.style.top=s.style.bottom='';kn.style.transform='';s.classList.remove('on');};
   const mv=e=>{let dx=e.clientX-ox,dy=e.clientY-oy;if(Math.abs(dx)>R){ox=e.clientX-Math.sign(dx)*R;dx=Math.sign(dx)*R;}if(Math.abs(dy)>R){oy=e.clientY-Math.sign(dy)*R;dy=Math.sign(dy)*R;}
-   Boss.touchAx=Math.abs(dx)<dead?0:dx/R;Boss.touchAy=Math.abs(dy)<dead?0:-dy/R;};
-  z.addEventListener('pointerdown',e=>{if(id!==null)return;e.preventDefault();id=e.pointerId;try{z.setPointerCapture(id);}catch(_){}ox=e.clientX;oy=e.clientY;Boss.touchAx=Boss.touchAy=0;if(Game.wake)Game.wake();});
+   Boss.touchAx=Math.abs(dx)<dead?0:dx/R;Boss.touchAy=Math.abs(dy)<dead?0:-dy/R;place();kn.style.transform=`translate(${dx}px,${dy}px)`;};
+  z.addEventListener('pointerdown',e=>{if(id!==null)return;e.preventDefault();id=e.pointerId;try{z.setPointerCapture(id);}catch(_){}ox=e.clientX;oy=e.clientY;Boss.touchAx=Boss.touchAy=0;place();s.classList.add('on');if(Game.wake)Game.wake();});
   z.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e);});
-  const up=e=>{if(e.pointerId!==id)return;id=null;Boss.touchAx=Boss.touchAy=0;};
+  const up=e=>{if(e.pointerId!==id)return;id=null;Boss.touchAx=Boss.touchAy=0;rest();};
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])z.addEventListener(ev,up);
-  this.releaseStick=()=>{id=null;Boss.touchAx=Boss.touchAy=0;};
+  this.releaseStick=()=>{id=null;Boss.touchAx=Boss.touchAy=0;rest();};
   b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch(_){}this.activate();b.classList.add('on');
    if(Opts.get('vib')&&navigator.vibrate)try{navigator.vibrate(12);}catch(_){}});
   const rel=()=>b.classList.remove('on');
