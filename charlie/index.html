@@ -872,7 +872,8 @@ Object.assign(Snd,{
  // each line gets its own gain on the way into the horn, so Voice.stop can fade it sample-accurately
  Voice.route=function(a){const c=ac(),p=Silent.phono();if(!c||!p)return;try{const g=c.createGain(),n=c.createMediaElementSource(a);n.connect(g);g.connect(p);a.gainNode=g;Silent.routed++;
   // let go of the line once it is over, so finished lines don't pile up as live media players
-  a.release=()=>{try{n.disconnect();g.disconnect();}catch(e){}a.release=null;a.removeAttribute('src');try{a.load();}catch(e){}};a.addEventListener('ended',()=>a.release&&a.release());}catch(e){}};})();
+  a.release=()=>{try{n.disconnect();g.disconnect();}catch(e){}a.release=null;a.dead=true; // a finished, emptied element reads as paused and not ended: without this, Voice.busy() stayed true for good and the race's later lines never spoke
+   a.onerror=null;a.removeAttribute('src');try{a.load();}catch(e){}};a.addEventListener('ended',()=>a.release&&a.release());}catch(e){}};})();
 // Keep one entrance iris on the pilot acts. Instructions and gameplay follow as cuts.
 const FILM_OPENING_ACTS=['strength','ring','boss','auto'];
 (()=>{const irisActs=['strength','ring'],g0=Game.goto;
