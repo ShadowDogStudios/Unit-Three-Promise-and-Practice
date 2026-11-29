@@ -124,6 +124,12 @@ CV.addEventListener('pointerdown',e=>{[Input.mouse.x,Input.mouse.y]=toLogical(e)
 
 // ---------------- sound ----------------
 let AC=null;const ac=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;};
+// phones put the sound engine to sleep when the tab is hidden, the screen locks or another app takes the audio (iOS calls it
+// 'interrupted'). The records are plain players and carry on, so the voices and effects went silent under the music. Wake it on
+// the next touch or key, and when the page comes back.
+const acWake=()=>{if(AC&&AC.state!=='running'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}}};
+for(const ev of ['pointerdown','pointerup','touchend','keydown','click'])addEventListener(ev,acWake,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)acWake();});
 // ---- the mix (sound pass, Nov 2026). Every music file is loudness-matched to -16 LUFS, effects to -16..-20, voices to -16.
 // At the default options (MUSIC 45%, SOUND FX 8) that is heard as: songs about -23 LUFS, act music -26, voices about -18 (through the phonograph horn; since its gain staging, Nov 26, the voice bus is .28 for the same heard level),
 // one-shot effects -26 to -29, beds -36 and below. Voices and big stings duck the music and beds by 6 dB (js/sfx.js).
@@ -870,7 +876,10 @@ Object.assign(Snd,{
   for(let i=0;i<n;i++){const f=v.f*(1+Math.sin(i*2.3+text.length)*.18)*(text.includes('!')&&i===n-1?1.3:1);tone(f,.07,v.w,v.v*1.6,i*.085,0,d);}};
  // (Voice.say itself lives in talk.js: it sets Voice.cur at once, so a later line or SKIP can fade it out)
  // each line gets its own gain on the way into the horn, so Voice.stop can fade it sample-accurately
- Voice.route=function(a){const c=ac(),p=Silent.phono();if(!c||!p)return;try{const g=c.createGain(),n=c.createMediaElementSource(a);n.connect(g);g.connect(p);a.gainNode=g;Silent.routed++;
+ Voice.route=function(a){const c=ac(),p=Silent.phono();if(!c||!p)return;
+  // (engine asleep: let the line play straight from its own player, heard, instead of into a silent engine)
+  if(c.state!=='running'){a.volume=Math.min(a.volume,.6);return;}
+  try{const g=c.createGain(),n=c.createMediaElementSource(a);n.connect(g);g.connect(p);a.gainNode=g;Silent.routed++;
   // let go of the line once it is over, so finished lines don't pile up as live media players
   a.release=()=>{try{n.disconnect();g.disconnect();}catch(e){}a.release=null;a.dead=true; // a finished, emptied element reads as paused and not ended: without this, Voice.busy() stayed true for good and the race's later lines never spoke
    a.onerror=null;a.removeAttribute('src');try{a.load();}catch(e){}};a.addEventListener('ended',()=>a.release&&a.release());}catch(e){}};})();
